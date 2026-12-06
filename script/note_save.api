@@ -1,0 +1,55 @@
+include('/conn.cfg');
+include('/verify_token.api');
+
+try
+  var username := ReadGlobalVar('_username');
+  var rawContent := URLEncode.Decode(request.Params['content'], false);
+  var id := StrToIntDef(request.Params['id'], 0);
+
+  if rawContent = '' then
+  begin
+    writeln('{"code":400,"msg":"api.paramIncomplete"}');
+    exit;
+  end;
+
+  // 正文长度限制（字符）
+  if Length(rawContent) > 5000 then
+  begin
+    writeln('{"code":400,"msg":"api.paramInvalid"}');
+    exit;
+  end;
+
+  // 入库前对正文做 URL 编码，避免换行符(LF)等字符使 db.query 返回的 JSON 解析失败
+  var content := URLEncode.Encode(rawContent, false);
+
+  var nowStr := FormatDateTime('yyyy-MM-dd hh:nn:ss', Now);
+
+  if id > 0 then
+  begin
+    // 更新：只能更新本人笔记
+    var checkRes := json.parse(db.query('mydb', 'SELECT FID FROM tNotes WHERE FID=:p1 AND FUsername=:p2', id, username));
+    if (checkRes.code <> 200) or (checkRes.data.length() = 0) then
+    begin
+      writeln('{"code":404,"msg":"user.targetNotExist"}');
+      exit;
+    end;
+
+    db.exec('mydb', 'UPDATE tNotes SET FContent=:p1, FUpdateTime=:p2 WHERE FID=:p3 AND FUsername=:p4', content, nowStr, id, username);
+    writeln('{"code":200,"msg":"api.saveSuccess"}');
+  end
+  else
+  begin
+    // 新建
+    var insRes := json.parse(db.exec('mydb', 'INSERT INTO tNotes(FUsername, FContent, FCreateTime, FUpdateTime) VALUES(:p1, :p2, :p3, :p4)', username, content, nowStr, nowStr));
+    if insRes.code <> 200 then
+    begin
+      writeln('{"code":500,"msg":"api.saveFailed"}');
+      exit;
+    end;
+    writeln('{"code":200,"msg":"api.saveSuccess"}');
+  end;
+except on E : Exception do
+begin
+  writeln('{"code":500,"msg":"' + E.Message + '"}');
+end;
+end;

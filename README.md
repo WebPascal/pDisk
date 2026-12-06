@@ -89,6 +89,9 @@ pDisk/
 │   ├── settings_get.api # Read global settings
 │   ├── settings_list.api# List settings
 │   ├── settings_update.api# Update settings
+│   ├── note_save.api    # Save note (create/update)
+│   ├── note_list.api    # List notes (page + keyword)
+│   ├── note_delete.api  # Delete note
 │   ├── share_create.api # Create share link
 │   ├── share_delete.api # Delete share
 │   ├── share_view.api   # View share page
@@ -108,6 +111,7 @@ pDisk/
 │   ├── sync_disk_usage.api# Bidirectional disk sync
 │   ├── init_db.api      # Initialize database (delete after use)
 │   ├── init_db_share.api# Reset share data (delete after use)
+│   ├── init_db_notes.api# Add notes table to existing DB
 │   └── init_settings.api# Initialize settings
 ├── www/
 │   ├── index.html        # Single-page application
@@ -139,6 +143,9 @@ All endpoints return JSON: `{"code": 200, "msg": "...", "data": {...}}`
 | `/ask/settings_get.api` | GET | Get global settings |
 | `/ask/settings_list.api` | GET | List all settings |
 | `/ask/settings_update.api` | POST | Update settings |
+| `/ask/note_save.api` | POST | Save note (create or update; content up to 5,000 chars) |
+| `/ask/note_list.api` | GET | List my notes (page, optional keyword) |
+| `/ask/note_delete.api` | POST | Delete note (fid) |
 | `/ask/share_create.api` | POST | Create share link |
 | `/ask/share_delete.api` | POST | Delete share |
 | `/ask/share_view.api` | GET | View share page |
@@ -161,6 +168,13 @@ All endpoints return JSON: `{"code": 200, "msg": "...", "data": {...}}`
 ## Release History
 
 > `+` add · `>` fix · `-` remove · `^` adjust
+
+### 1.16
+- `+` Notes feature: a new "Notes" tab in the bottom navigation, right of "Profile", for quick plain-text scratch records, up to 5,000 characters per note;
+- `+` Notes are listed as cards: body clamped to 5 lines, clicking a card opens a full-screen editor;
+- `+` New APIs: `/ask/note_save.api`, `/ask/note_list.api`, `/ask/note_delete.api`; `init_db_notes.api` is also provided to add the `tNotes` table to existing deployments (fresh initialization is covered by `init_db.api`);
+- `^` Admin user deletion now cascade-deletes all of that user's notes;
+- `^` Note-related wording added to all language packs.
 
 ### 1.15
 - `+` Estimated time remaining for uploads and downloads: the upload list shows `percent ~ETA` per line (e.g. `42% ~ 13s`), and the download task line shows `received / total · speed ~ETA` (e.g. `12.5 KB / 50 MB · 2.3 MB/s ~ 22s`; received and total are each shown in their own best-fit unit);

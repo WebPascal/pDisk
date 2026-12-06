@@ -77,6 +77,13 @@
   <symbol id="icon-upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></symbol>
   <symbol id="icon-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></symbol>
   <symbol id="icon-hard-drive" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="12" x2="2" y2="12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><line x1="6" y1="16" x2="6.01" y2="16"/><line x1="10" y1="16" x2="10.01" y2="16"/></symbol>
+  <!-- 笔记图标（候选） -->
+  <symbol id="icon-note" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></symbol>
+  <symbol id="icon-sticky" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9z"/><polyline points="15 3 15 9 21 9"/><line x1="9" y1="14" x2="15" y2="14"/></symbol>
+  <symbol id="icon-pencil" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.83 2.83 0 0 0-4 0L4 12v6h6l9-9a2.83 2.83 0 0 0 0-4z"/></symbol>
+  <symbol id="icon-list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></symbol>
+  <symbol id="icon-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></symbol>
+  <symbol id="icon-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></symbol>
 </svg>
 
 <!-- Top Bar -->
@@ -294,6 +301,38 @@
   </div>
 </div>
 
+<!-- ===== Page: Notes ===== -->
+<div class="page" id="page-notes">
+  <div class="notes-head">
+    <span class="note-head-icon" title="笔记"><svg class="icon"><use href="#icon-note"/></svg></span>
+    <div class="note-search-wrap">
+      <svg class="note-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#icon-search"/></svg>
+      <input type="text" id="noteSearchInput" autocomplete="off">
+    </div>
+    <button class="note-new-btn" onclick="openNoteEditor()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
+  </div>
+  <div id="notesList"></div>
+  <div id="notesLoadMore" class="notes-load-more" style="display:none;"></div>
+</div>
+
+<!-- 笔记编辑弹层（全屏，DOM 常驻、仅切换 display，与上传对话框同样模式） -->
+<div class="upload-dialog-overlay" id="noteEditorOverlay" style="display:none;">
+  <div class="upload-dialog note-editor-dialog">
+    <div class="share-dialog-header">
+      <div class="share-dialog-title" data-i18n="nav.notes">笔记</div>
+      <span class="share-dialog-close" onclick="closeNoteEditor()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span>
+    </div>
+    <div class="share-dialog-body note-editor-body">
+      <textarea id="noteEditorContent" class="form-input" maxlength="5000" placeholder=""></textarea>
+      <div class="note-char-count" id="noteCharCount">0/5000</div>
+    </div>
+    <div class="share-dialog-footer">
+      <button class="btn btn-outline btn-sm" onclick="closeNoteEditor()" data-i18n="btn.cancel">取消</button>
+      <button class="btn btn-primary btn-sm" onclick="saveNote()" data-i18n="btn.confirm">保存</button>
+    </div>
+  </div>
+</div>
+
 <!-- ===== Page: Admin ===== -->
 <div class="page" id="page-admin">
   <div class="admin-sub-tabs" id="adminSubTabs">
@@ -407,6 +446,10 @@
   <div class="nav-item" data-page="profile">
     <span class="nav-icon"><svg class="icon"><use href="#icon-person"/></svg></span>
     <span class="nav-label" data-i18n="nav.profile">我的</span>
+  </div>
+  <div class="nav-item" data-page="notes">
+    <span class="nav-icon"><svg class="icon"><use href="#icon-note"/></svg></span>
+    <span class="nav-label" data-i18n="nav.notes">笔记</span>
   </div>
   <div class="nav-item hidden" data-page="admin" id="navAdmin">
     <span class="nav-icon"><svg class="icon"><use href="#icon-settings"/></svg></span>

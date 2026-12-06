@@ -53,6 +53,9 @@ try
   // 删除用户的文件记录
   db.exec('mydb', 'DELETE FROM tFileRecords WHERE FUsername=:p1', targetUser);
 
+  // 删除用户的笔记记录
+  db.exec('mydb', 'DELETE FROM tNotes WHERE FUsername=:p1', targetUser);
+
   // 删除用户记录
   db.exec('mydb', 'DELETE FROM tUsers WHERE FUsername=:p1', targetUser);
 

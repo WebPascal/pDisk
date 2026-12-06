@@ -1,0 +1,55 @@
+include('/conn.cfg');
+include('/verify_token.api');
+
+try
+  var username := ReadGlobalVar('_username');
+  var page := StrToIntDef(request.Params['page'], 1);
+  if page < 1 then page := 1;
+  var keyword := URLEncode.Decode(request.Params['q'], false);
+  keyword := keyword.Trim;
+
+  // 每页 10 条
+  var pageSize := 10;
+  var offset := (page - 1) * pageSize;
+
+  var res: JSONVariant;
+
+  if keyword <> '' then
+  begin
+    // FContent 入库前已做 URL 编码，关键词需做同样编码后再 LIKE 匹配
+    var kw := URLEncode.Encode(keyword, false);
+    res := json.parse(db.query('mydb', 'SELECT FID, FContent, FCreateTime, FUpdateTime FROM tNotes WHERE FUsername=:p1 AND FContent LIKE :p2 ORDER BY FUpdateTime DESC, FID DESC LIMIT :p3 OFFSET :p4', username, '%' + kw + '%', pageSize, offset));
+  end
+  else
+  begin
+    res := json.parse(db.query('mydb', 'SELECT FID, FContent, FCreateTime, FUpdateTime FROM tNotes WHERE FUsername=:p1 ORDER BY FUpdateTime DESC, FID DESC LIMIT :p2 OFFSET :p3', username, pageSize, offset));
+  end;
+
+  var ret := json.NewObject;
+  ret.code := 200;
+  if (res.code = 200) then
+  begin
+    var arr := json.NewArray;
+    for var i := 0 to res.data.length() - 1 do
+    begin
+      var item := json.NewObject;
+      item.FID := res.data[i].FID;
+      item.FContent := res.data[i].FContent;
+      item.FCreateTime := res.data[i].FCreateTime;
+      item.FUpdateTime := res.data[i].FUpdateTime;
+      arr[i] := item;
+    end;
+    ret.data := arr;
+    ret.hasMore := res.data.length() = pageSize;
+  end
+  else
+  begin
+    ret.data := json.NewArray;
+    ret.hasMore := false;
+  end;
+  writeln(json.stringify(ret));
+except on E : Exception do
+begin
+  writeln('{"code":500,"msg":"' + E.Message + '"}');
+end;
+end;

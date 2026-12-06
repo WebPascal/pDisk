@@ -89,6 +89,9 @@ pDisk/
 │   ├── settings_get.api   # 读取全局配置
 │   ├── settings_list.api  # 列出所有配置
 │   ├── settings_update.api# 更新配置
+│   ├── note_save.api    # 保存笔记（新建/更新）
+│   ├── note_list.api    # 笔记列表（分页 + 关键词）
+│   ├── note_delete.api  # 删除笔记
 │   ├── share_create.api   # 创建分享链接
 │   ├── share_delete.api   # 删除分享
 │   ├── share_view.api     # 查看分享页
@@ -108,6 +111,7 @@ pDisk/
 │   ├── sync_disk_usage.api# 磁盘双向同步
 │   ├── init_db.api        # 初始化数据库（用后删除）
 │   ├── init_db_share.api  # 重置分享数据（用后删除）
+│   ├── init_db_notes.api  # 为已有数据库补充笔记表
 │   └── init_settings.api  # 初始化配置
 ├── www/
 │   ├── index.html         # 单页应用
@@ -139,6 +143,9 @@ pDisk/
 | `/ask/settings_get.api` | GET | 读取全局配置 |
 | `/ask/settings_list.api` | GET | 列出所有配置 |
 | `/ask/settings_update.api` | POST | 更新配置 |
+| `/ask/note_save.api` | POST | 保存笔记（新建或更新，正文上限 5000 字） |
+| `/ask/note_list.api` | GET | 笔记列表（page、可选关键词） |
+| `/ask/note_delete.api` | POST | 删除笔记（fid） |
 | `/ask/share_create.api` | POST | 创建分享链接 |
 | `/ask/share_delete.api` | POST | 删除分享 |
 | `/ask/share_view.api` | GET | 查看分享页 |
@@ -161,6 +168,13 @@ pDisk/
 ## 升级日志
 
 > `+` 新增 · `>` 修正 · `-` 去除 · `^` 调整
+
+### 1.16
+- `+` 新增笔记功能：底部导航在「我的」右侧增加「笔记」页签，用于临时速记纯文本记录，单条上限 5000 字；
+- `+` 笔记以卡片形式列表展示：正文最多显示 5 行，点击卡片弹出全屏编辑窗；
+- `+` 新增接口：`/ask/note_save.api`、`/ask/note_list.api`、`/ask/note_delete.api`；另提供 `init_db_notes.api` 为已有部署补充 `tNotes` 表（全新初始化由 `init_db.api` 覆盖）；
+- `^` 管理员删除用户时级联删除该用户的所有笔记；
+- `^` 语言包增加笔记相关文案内容。
 
 ### 1.15
 - `+` 上传、下载过程新增剩余用时估算：上传列表逐行状态显示 百分比 ~ETA（如 42% ~ 13s），下载任务信息行显示 已收 / 总量 · 速度 ~ETA（如 12.5 KB / 50 MB · 2.3 MB/s ~ 22s，收与总量各自按最优单位显示）；

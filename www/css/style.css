@@ -559,3 +559,32 @@ input, button, select, textarea { font-family: inherit; font-size: inherit; outl
     font-size: 12px;
   }
 }
+/* ===== Notes (笔记) ===== */
+.note-card { position: relative; background: #fff; border-radius: 12px; padding: 16px 44px 12px 16px; margin-bottom: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); cursor: pointer; transition: box-shadow 0.2s; }
+.note-card:hover { box-shadow: 0 2px 8px rgba(0,0,0,0.10); }
+.note-content { display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-wrap; word-break: break-word; font-size: 14px; line-height: 1.6; color: #374151; }
+.note-time { font-size: 12px; color: #9ca3af; margin-top: 8px; }
+.note-del { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; background: transparent; border: none; border-radius: 8px; color: #9ca3af; cursor: pointer; transition: color 0.2s, background 0.2s; -webkit-tap-highlight-color: transparent; }
+.note-del:hover { color: #ef4444; background: #fee2e2; }
+.note-del svg { width: 16px; height: 16px; }
+.notes-load-more { text-align: center; padding: 12px; color: #999; font-size: 13px; }
+/* ===== Notes 补充：新建按钮 / 间距 / 字数提示 ===== */
+.notes-head { margin-bottom: 12px; }
+.note-new-btn { width: 36px; height: 36px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: #3b82f6; color: #fff; border: none; border-radius: 10px; box-shadow: 0 2px 6px rgba(59,130,246,0.35); cursor: pointer; transition: background 0.2s, transform 0.1s; -webkit-tap-highlight-color: transparent; }
+.note-new-btn:hover { background: #2563eb; }
+.note-new-btn:active { transform: scale(0.95); }
+.note-new-btn svg { width: 20px; height: 20px; }
+.note-char-count { text-align: right; font-size: 12px; color: #9ca3af; margin-top: 6px; }
+/* ===== 笔记页：标题图标 ===== */
+.note-head-icon { display: inline-flex; align-items: center; justify-content: center; color: #3b82f6; }
+.note-head-icon svg { width: 22px; height: 22px; }
+/* ===== 笔记编辑弹层：全屏，预留四边间距 ===== */
+.note-editor-dialog { width: calc(100% - 32px); height: calc(100% - 32px); max-width: none; max-height: none; margin: 16px; display: flex; flex-direction: column; overflow: hidden; }
+.note-editor-body { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+.note-editor-body #noteEditorContent { flex: 1; width: 100%; resize: none; min-height: 0; }
+/* ===== 笔记页：搜索框 ===== */
+.notes-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.note-search-wrap { position: relative; flex: 1; display: flex; align-items: center; }
+.note-search-icon { position: absolute; left: 10px; width: 16px; height: 16px; color: #9ca3af; pointer-events: none; }
+.note-search-wrap input { width: 100%; padding: 8px 10px 8px 32px; border: 1px solid #e5e7eb; border-radius: 10px; background: #fff; font-size: 14px; color: #374151; box-sizing: border-box; transition: border-color 0.2s, box-shadow 0.2s; -webkit-tap-highlight-color: transparent; }
+.note-search-wrap input:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59,130,246,0.12); }

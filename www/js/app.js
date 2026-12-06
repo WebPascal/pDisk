@@ -365,13 +365,14 @@ function navigateTo(page) {
   }
 
   // Update title
-  var titles = { login: 'app.title', home: 'nav.home', files: 'nav.files', profile: 'nav.profile', admin: 'nav.admin' };
+  var titles = { login: 'app.title', home: 'nav.home', files: 'nav.files', profile: 'nav.profile', notes: 'nav.notes', admin: 'nav.admin' };
   document.getElementById('pageTitle').textContent = t(titles[page] || 'app.title');
 
   // Page-specific init
   if (page === 'home') { loadHomeDiskInfo(); loadRecentFiles(); loadMyShares(); }
   if (page === 'files') loadFileList();
   if (page === 'profile') loadProfile();
+  if (page === 'notes') loadNotes(true);
   if (page === 'admin') loadAdminData();
 
   // 隐藏不属于当前页面的批量操作行
@@ -3761,6 +3762,177 @@ document.getElementById('adminBrowseBtn').addEventListener('click', function() {
   container.innerHTML = '<div class="loading">' + t('files.loading') + '</div>';
   loadAdminFileList();
 });
+
+// =================================================================
+// Notes (笔记)
+// =================================================================
+var _notesPage = 1;
+var _notesHasMore = false;
+var _notesLoading = false;
+var _notesEditingId = 0;
+var _notesData = {};
+
+function loadNotes(reset) {
+  var list = document.getElementById('notesList');
+  var more = document.getElementById('notesLoadMore');
+  if (!list) return;
+  if (reset) { _notesPage = 1; _notesHasMore = false; _notesData = {}; }
+  if (_notesLoading) return;
+  _notesLoading = true;
+
+  if (reset) {
+    list.innerHTML = '<div class="loading">' + t('files.loading') + '</div>';
+    if (more) more.style.display = 'none';
+  } else {
+    if (more) { more.style.display = 'block'; more.textContent = t('files.loading'); }
+  }
+
+  var p = _notesPage;
+  var sEl = document.getElementById('noteSearchInput');
+  var q = (sEl && sEl.value) ? sEl.value.trim() : '';
+  postRequest('note_list.api', { token: getToken(), page: p, q: q }, function(err, res) {
+    _notesLoading = false;
+    if (err || res.code !== 200) {
+      if (reset) list.innerHTML = '<div class="empty-state">' + t('files.loadFailed') + '</div>';
+      else if (more) more.style.display = 'none';
+      _notesHasMore = false;
+      return;
+    }
+    var items = res.data || [];
+    _notesHasMore = !!res.hasMore;
+
+    if (reset && items.length === 0) {
+      list.innerHTML = '<div class="empty-state">' + t('notes.empty') + '</div>';
+      if (more) more.style.display = 'none';
+      _notesHasMore = false;
+      return;
+    }
+
+    var html = '';
+    for (var i = 0; i < items.length; i++) {
+      var n = items[i];
+      var displayContent = safeNoteDecode(n.FContent);
+      _notesData[n.FID] = displayContent;
+      html += '<div class="note-card" onclick="editNote(' + n.FID + ')">' +
+        '<div class="note-content">' + escHtml(displayContent) + '</div>' +
+        '<div class="note-time">' + escHtml(n.FUpdateTime || n.FCreateTime || '') + '</div>' +
+        '<button class="note-del" title="' + t('files.delete') + '" onclick="deleteNote(' + n.FID + ', event)"><svg class="icon"><use href="#icon-trash"/></svg></button>' +
+      '</div>';
+    }
+    if (reset) list.innerHTML = html;
+    else list.innerHTML += html;
+    _notesPage = p + 1;
+
+    if (more) {
+      if (_notesHasMore) { more.style.display = 'none'; }
+      else { more.style.display = 'block'; more.textContent = t('notes.noMore'); }
+    }
+    // 内容未撑满视口时自动加载下一页
+    maybeAutoLoadNotes();
+  });
+}
+
+function maybeAutoLoadNotes() {
+  if (!_notesHasMore || _notesLoading) return;
+  var sc = document.scrollingElement || document.documentElement;
+  var isBottom = (sc.scrollHeight - sc.scrollTop - sc.clientHeight) < 120;
+  if (isBottom) loadNotes(false);
+}
+
+// 滚动到底部自动加载
+window.addEventListener('scroll', function() {
+  var pn = document.getElementById('page-notes');
+  if (!pn || !pn.classList.contains('active')) return;
+  if (!_notesHasMore || _notesLoading) return;
+  var sc = document.scrollingElement || document.documentElement;
+  var isBottom = (sc.scrollHeight - sc.scrollTop - sc.clientHeight) < 120;
+  if (isBottom) loadNotes(false);
+});
+
+// 搜索框：输入即过滤（空则显示全部），带 300ms 防抖
+(function() {
+  var sEl = document.getElementById('noteSearchInput');
+  if (!sEl) return;
+  var timer = null;
+  sEl.addEventListener('input', function() {
+    clearTimeout(timer);
+    timer = setTimeout(function() { loadNotes(true); }, 300);
+  });
+})();
+
+function editNote(id) {
+  var c = _notesData[id];
+  if (c === undefined) return;
+  openNoteEditor(id, c);
+}
+
+// 将入库前 URL 编码的 FContent 还原为可读正文；非 URL 编码则原样返回
+function safeNoteDecode(s) {
+  if (s === null || s === undefined) return '';
+  if (typeof s !== 'string') s = String(s);
+  try {
+    var decoded = decodeURIComponent(s);
+    if (s.indexOf('%') >= 0) return decoded;
+    return s;
+  } catch (e) { return s; }
+}
+
+function openNoteEditor(id, content) {
+  if (!getToken()) { showToast(t('toast.pleaseLogin')); return; }
+  _notesEditingId = id || 0;
+  var ta = document.getElementById('noteEditorContent');
+  var ov = document.getElementById('noteEditorOverlay');
+  if (ta) ta.value = content || '';
+  updateNoteCharCount();
+  if (ov) ov.style.display = 'flex';
+  if (ta) setTimeout(function() { ta.focus(); }, 50);
+}
+
+function updateNoteCharCount() {
+  var ta = document.getElementById('noteEditorContent');
+  var cc = document.getElementById('noteCharCount');
+  if (!cc) return;
+  cc.textContent = ((ta && ta.value) ? ta.value.length : 0) + '/5000';
+}
+
+// 字数提示随输入实时更新（textarea 为常驻 DOM，仅绑定一次）
+(function() {
+  var ta = document.getElementById('noteEditorContent');
+  if (ta) ta.addEventListener('input', updateNoteCharCount);
+})();
+
+function closeNoteEditor() {
+  var ov = document.getElementById('noteEditorOverlay');
+  if (ov) ov.style.display = 'none';
+  _notesEditingId = 0;
+  var ta = document.getElementById('noteEditorContent');
+  if (ta) ta.value = '';
+}
+
+function saveNote() {
+  if (!getToken()) { showToast(t('toast.pleaseLogin')); return; }
+  var ta = document.getElementById('noteEditorContent');
+  var content = (ta && ta.value || '').trim();
+  if (content === '') { showToast(t('notes.enterContent')); return; }
+  postRequest('note_save.api', { token: getToken(), id: _notesEditingId, content: content }, function(err, res) {
+    if (err || res.code !== 200) { showToast(t(res && res.msg) || t('notes.saveFailed')); return; }
+    closeNoteEditor();
+    showToast(t('notes.saved'));
+    loadNotes(true);
+  });
+}
+
+function deleteNote(id, e) {
+  if (e) e.stopPropagation();
+  showConfirmDialog(t('dialog.confirmDelete'), function() {
+    postRequest('note_delete.api', { token: getToken(), id: id }, function(err, res) {
+      if (err || res.code !== 200) { showToast(t(res && res.msg) || t('toast.deleteFailed')); return; }
+      showToast(t('toast.deleteSuccess'));
+      delete _notesData[id];
+      loadNotes(true);
+    });
+  });
+}
 
 // =================================================================
 // INIT
