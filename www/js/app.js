@@ -1433,6 +1433,37 @@ function _showDocxPreview(url) {
   });
 }
 
+// 将 ExcelJS 单元格的多种 value 形态展平为可显示文本（公式/超链接/富文本/错误值）
+function _xlsxCellText(val) {
+  if (val === null || val === undefined) return '';
+  if (typeof val !== 'object') return String(val); // 字符串/数字/布尔/Date
+  // 富文本：可能是裸数组 [{ text }]（旧版）或 { richText: [{ font, text }] }（ExcelJS 4.x）
+  var rich = null;
+  if (Array.isArray(val)) rich = val;
+  else if (Array.isArray(val.richText)) rich = val.richText;
+  if (rich !== null) {
+    var out = '';
+    for (var i = 0; i < rich.length; i++) {
+      var part = rich[i];
+      out += (part && part.text != null) ? part.text : (part == null ? '' : String(part));
+    }
+    return out;
+  }
+  if (val.error !== undefined) return String(val.error);           // 错误值（#DIV/0! 等）
+  if (val.result !== undefined && val.result !== null) return _xlsxCellText(val.result); // 公式（含共享公式）
+  if (val.text !== undefined && val.text !== null) return String(val.text); // 超链接
+  return ''; // 仅有公式无结果等情形
+}
+
+// 将单元格引用（如 "B3"）解析为 [row, col]（均从 1 开始）
+function _xlsxRefToRC(ref) {
+  var m = String(ref || '').match(/^([A-Z]+)(\d+)$/);
+  if (!m) return [0, 0];
+  var col = 0;
+  for (var i = 0; i < m[1].length; i++) col = col * 26 + (m[1].charCodeAt(i) - 64);
+  return [parseInt(m[2], 10), col];
+}
+
 function _showXlsxPreview(url) {
   var parts = _createOfficeOverlay();
   var wrapper = parts.wrapper;
@@ -1467,18 +1498,64 @@ function _showXlsxPreview(url) {
         if (idx !== 1) panel.style.display = 'none';
         var table = document.createElement('table');
         table.className = 'xlsx-table';
-        ws.eachRow({ includeEmpty: false }, function(row, rowNumber) {
-          var tr = document.createElement('tr');
-          row.eachCell({ includeEmpty: true }, function(cell, colNumber) {
-            var td = document.createElement(rowNumber === 1 ? 'th' : 'td');
-            var val = cell.value;
-            if (val !== null && val !== undefined && typeof val === 'object' && val.result !== undefined) val = val.result;
-            td.textContent = val != null ? String(val) : '';
-            if (cell.style && cell.style.font && cell.style.font.bold) td.style.fontWeight = 'bold';
-            tr.appendChild(td);
+        // 合并单元格区域：预计算各合并区（ws.model.merges，ExcelJS 4.x）
+        var merges = (ws.model && ws.model.merges) || [];
+        var anchorSpans = {};  // "row,col" -> { rs, cs }
+        var coveredCells = {}; // 被合并覆盖、需跳过的单元格
+        var coveredRows = {};  // 被纵向合并覆盖、仍需输出 <tr> 的行
+        var maxRow = 0, maxCol = 0;
+        for (var mi = 0; mi < merges.length; mi++) {
+          var partsM = String(merges[mi]).split(':');
+          var rc1 = _xlsxRefToRC(partsM[0]);
+          var rc2 = partsM.length > 1 ? _xlsxRefToRC(partsM[1]) : rc1;
+          var mr1 = rc1[0], mc1 = rc1[1], mr2 = rc2[0], mc2 = rc2[1];
+          if (!mr1 || !mc1) continue;
+          if (!mr2 || !mc2 || mr2 < mr1 || mc2 < mc1) { mr2 = mr1; mc2 = mc1; }
+          var mrs = Math.max(1, mr2 - mr1 + 1), mcs = Math.max(1, mc2 - mc1 + 1);
+          if (mrs > 1 || mcs > 1) {
+            anchorSpans[mr1 + ',' + mc1] = { rs: mrs, cs: mcs };
+            for (var cr = mr1; cr <= mr2; cr++) {
+              for (var cc = mc1; cc <= mc2; cc++) {
+                if (cr === mr1 && cc === mc1) continue;
+                coveredCells[cr + ',' + cc] = true;
+                if (mrs > 1) coveredRows[cr] = true;
+              }
+            }
+          }
+          if (mr2 > maxRow) maxRow = mr2;
+          if (mc2 > maxCol) maxCol = mc2;
+        }
+        // 收集实际行范围，并补上被纵向合并覆盖的行（否则 rowSpan 会断裂）
+        var rowSet = {};
+        ws.eachRow({ includeEmpty: false }, function(row) {
+          rowSet[row.number] = true;
+          if (row.number > maxRow) maxRow = row.number;
+          row.eachCell({ includeEmpty: false }, function(cell) {
+            if (cell.col > maxCol) maxCol = cell.col;
           });
-          table.appendChild(tr);
         });
+        for (var vr = 1; vr <= maxRow; vr++) if (coveredRows[vr]) rowSet[vr] = true;
+        var rowArr = Object.keys(rowSet).map(function(k) { return +k; }).sort(function(a, b) { return a - b; });
+        for (var rIdx = 0; rIdx < rowArr.length; rIdx++) {
+          var rn = rowArr[rIdx];
+          var rowObj = ws.getRow(rn);
+          var tr = document.createElement('tr');
+          for (var cn = 1; cn <= maxCol; cn++) {
+            var key = rn + ',' + cn;
+            if (coveredCells[key]) continue; // 被合并覆盖的格跳过
+            var cell = rowObj.getCell(cn);
+            var td = document.createElement(rn === 1 ? 'th' : 'td');
+            td.textContent = _xlsxCellText(cell.value);
+            if (cell.style && cell.style.font && cell.style.font.bold) td.style.fontWeight = 'bold';
+            var span = anchorSpans[key];
+            if (span) {
+              if (span.cs > 1) td.colSpan = span.cs;
+              if (span.rs > 1) td.rowSpan = span.rs;
+            }
+            tr.appendChild(td);
+          }
+          table.appendChild(tr);
+        }
         panel.appendChild(table);
         tabBody.appendChild(panel);
       });
@@ -2459,8 +2536,10 @@ function loadMyShares() {
       var url = window.location.origin + window.location.pathname + '?s=' + shortId;
       var urlWithPwd = url + '&p=' + s.FPassword;
       var pwdMeta = s.FPassword ? ' &middot; <span style="color:#22c55e;">' + escHtml(s.FPassword) + '</span>' : '';
+      var viewsCount = parseInt(s.FViews, 10) || 0;
+      var viewsBadge = viewsCount > 0 ? '<span class="share-views-badge">' + viewsCount + '</span>' : '';
       html += '<div class="share-item">' +
-        '<div class="share-item-title"><a href="' + escAttr(urlWithPwd) + '" target="_blank" rel="noopener noreferrer">' + escHtml(s.FTitle) + '</a></div>' +
+        '<div class="share-item-title"><a href="' + escAttr(urlWithPwd) + '" target="_blank" rel="noopener noreferrer">' + escHtml(s.FTitle) + '</a>' + viewsBadge + '</div>' +
         '<div class="share-item-meta">' + t('share.fileCount', { n: s.FFilesCount }) + ' &middot; ' + escHtml(s.FCreateTime || '') + pwdMeta + '</div>' +
         '<div class="share-item-actions">' +
           '<button class="share-action-btn share-btn-pwd" data-copy="' + escAttr(s.FPassword) + '" data-toast="toast.copyPwdSuccess">' + t('share.copyPwd') + '</button>' +
@@ -2533,8 +2612,10 @@ function loadAdminShares() {
       var url = window.location.origin + window.location.pathname + '?s=' + shortId;
       var urlWithPwd = url + '&p=' + s.FPassword;
       var pwdMeta = s.FPassword ? ' &middot; <span style="color:#22c55e;">' + escHtml(s.FPassword) + '</span>' : '';
+      var viewsCount = parseInt(s.FViews, 10) || 0;
+      var viewsBadge = viewsCount > 0 ? '<span class="share-views-badge">' + viewsCount + '</span>' : '';
       html += '<div class="share-item">' +
-        '<div class="share-item-title"><a href="' + escAttr(urlWithPwd) + '" target="_blank" rel="noopener noreferrer">' + escHtml(s.FTitle) + '</a> <span style="color:#6b7280;font-weight:400;">@' + escHtml(s.FNickname) + ' (' + escHtml(s.FUsername) + ')</span></div>' +
+        '<div class="share-item-title"><a href="' + escAttr(urlWithPwd) + '" target="_blank" rel="noopener noreferrer">' + escHtml(s.FTitle) + '</a>' + viewsBadge + ' <span style="color:#6b7280;font-weight:400;">@' + escHtml(s.FNickname) + ' (' + escHtml(s.FUsername) + ')</span></div>' +
         '<div class="share-item-meta">' + t('share.fileCount', { n: s.FFilesCount }) + ' &middot; ' + escHtml(s.FCreateTime || '') + pwdMeta + '</div>' +
         '<div class="share-item-actions">' +
           '<button class="share-action-btn share-btn-pwd" data-copy="' + escAttr(s.FPassword) + '" data-toast="toast.copyPwdSuccess">' + t('share.copyPwd') + '</button>' +
@@ -3148,10 +3229,52 @@ document.getElementById('adminSubTabs').addEventListener('click', function(e) {
   else if (sub === 'reset-pwd') loadResetPwdList();
   else if (sub === 'user-files') loadAdminFileUsers();
   else if (sub === 'shares') loadAdminShares();
+  else if (sub === 'notes') loadAdminNoteUsers();
   // 切换管理子页面时隐藏批量操作行
   var adminBatchRow = document.getElementById('adminBatchActionsRow');
   if (adminBatchRow && sub !== 'user-files') adminBatchRow.style.display = 'none';
 });
+
+// 管理页签：桌面端支持鼠标滚轮横向滚动（垂直滚轮也映射为横向）与左键拖动滚动
+(function() {
+  var el = document.getElementById('adminSubTabs');
+  if (!el) return;
+  var moved = false;
+  function canScrollH() { return el.scrollWidth > el.clientWidth + 1; }
+  // 滚轮横向滚动
+  el.addEventListener('wheel', function(e) {
+    if (!canScrollH()) return;
+    var delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+    if (!delta) return;
+    e.preventDefault();
+    el.scrollLeft += delta;
+  }, { passive: false });
+  // 左键拖动滚动
+  var dragging = false, startX = 0, startScroll = 0;
+  el.addEventListener('mousedown', function(e) {
+    if (e.button !== 0 || !canScrollH()) return;
+    dragging = true; moved = false; startX = e.clientX; startScroll = el.scrollLeft;
+    el.classList.add('dragging');
+    e.preventDefault();
+  });
+  document.addEventListener('mousemove', function(e) {
+    if (!dragging) return;
+    var dx = e.clientX - startX;
+    if (Math.abs(dx) > 3) moved = true;
+    el.scrollLeft = startScroll - dx;
+  });
+  document.addEventListener('mouseup', function() {
+    if (!dragging) return;
+    dragging = false;
+    el.classList.remove('dragging');
+    // 延迟清除 moved：click 紧随 mouseup 派发，且鼠标移出元素时 click 也可能落在元素外
+    setTimeout(function() { moved = false; }, 0);
+  });
+  // 拖动产生的 click 不触发页签切换（页签点击处理器同样挂在 el 上，捕获相位 stopImmediatePropagation 阻止同节点其余处理器）
+  el.addEventListener('click', function(e) {
+    if (moved) { e.stopImmediatePropagation(); e.preventDefault(); moved = false; }
+  }, true);
+})();
 
 // ===== Admin: Settings =====
 var _settingsCache = {};
@@ -3478,7 +3601,9 @@ function renderAdminFileList(data) {
   if (relPath.endsWith('/')) relPath = relPath.slice(0, -1);
   var parts = relPath ? relPath.split('/') : [];
 
-  var bcHtml = '<span class="crumb" onclick="adminGoToDir(\'' + escAttr(userRoot) + '\')">' + escHtml(_adminTargetUser) + '</span>';
+  var userSel = document.getElementById('adminFileUser');
+  var userLabel = userSel ? (userSel.options[userSel.selectedIndex] || { text: _adminTargetUser }).text : _adminTargetUser;
+  var bcHtml = '<span class="crumb" style="color:#f97316;" onclick="adminGoToDir(\'' + escAttr(userRoot) + '\')">' + escHtml(userLabel) + '</span>';
   var cum = '';
   for (var i = 0; i < parts.length; i++) {
     cum += (i > 0 ? '/' : '') + parts[i];
@@ -3763,6 +3888,16 @@ document.getElementById('adminBrowseBtn').addEventListener('click', function() {
   loadAdminFileList();
 });
 
+// 将「选择用户」面包屑渲染为「昵称 (用户名)」，橙色不可点（用户笔记 页使用）
+function renderAdminUserBreadcrumb(contId, selId, fallbackUser) {
+  var crumb = document.getElementById(contId);
+  if (!crumb) return;
+  var sel = document.getElementById(selId);
+  var label = sel ? (sel.options[sel.selectedIndex] || { text: '' }).text : '';
+  crumb.innerHTML = '<span class="crumb" style="color:#f97316;cursor:default;">' + escHtml(label || fallbackUser) + '</span>';
+  crumb.style.display = 'flex';
+}
+
 // =================================================================
 // Notes (笔记)
 // =================================================================
@@ -3813,10 +3948,14 @@ function loadNotes(reset) {
       var n = items[i];
       var displayContent = safeNoteDecode(n.FContent);
       _notesData[n.FID] = displayContent;
-      html += '<div class="note-card" onclick="editNote(' + n.FID + ')">' +
+      var pinned = (n.FIsPinned === 1 || n.FIsPinned === '1');
+      html += '<div class="note-card' + (pinned ? ' note-card-pinned' : '') + '" onclick="editNote(' + n.FID + ')">' +
         '<div class="note-content">' + escHtml(displayContent) + '</div>' +
         '<div class="note-time">' + escHtml(n.FUpdateTime || n.FCreateTime || '') + '</div>' +
+        '<div class="note-actions">' +
         '<button class="note-del" title="' + t('files.delete') + '" onclick="deleteNote(' + n.FID + ', event)"><svg class="icon"><use href="#icon-trash"/></svg></button>' +
+        '<button class="note-pin' + (pinned ? ' note-pin-active' : '') + '" title="' + t('notes.pin') + '" data-i18n-title="notes.pin" onclick="pinNote(' + n.FID + ', ' + (pinned ? 'false' : 'true') + ', event)"><svg class="icon"><use href="#icon-pin"/></svg></button>' +
+        '</div>' +
       '</div>';
     }
     if (reset) list.innerHTML = html;
@@ -3882,10 +4021,33 @@ function openNoteEditor(id, content) {
   _notesEditingId = id || 0;
   var ta = document.getElementById('noteEditorContent');
   var ov = document.getElementById('noteEditorOverlay');
-  if (ta) ta.value = content || '';
+  if (ta) {
+    // 新增笔记（id 为 0）：读取本地缓存草稿，有则恢复、无则空
+    // 已有笔记：以列表记录为准（此前未保存的修改作废，不读缓存）
+    if (_notesEditingId > 0) {
+      if (ta) ta.value = content || '';
+    } else {
+      var draft = '';
+      try { draft = localStorage.getItem(noteDraftKey(_notesEditingId)) || ''; } catch (e) { draft = ''; }
+      if (ta) ta.value = draft;
+    }
+  }
   updateNoteCharCount();
   if (ov) ov.style.display = 'flex';
   if (ta) setTimeout(function() { ta.focus(); }, 50);
+}
+
+// 笔记草稿本地缓存键（按当前账号隔离）
+function noteDraftKey(id) {
+  var u = getUsername() || '';
+  return 'pdisk_note_draft_' + u + '_' + (id || 0);
+}
+
+// 编辑时（新建/已有）随输入写入本地缓存，防止误关窗口丢失
+function saveNoteDraftToCache() {
+  var ta = document.getElementById('noteEditorContent');
+  if (!ta) return;
+  try { localStorage.setItem(noteDraftKey(_notesEditingId), ta.value || ''); } catch (e) { /* 缓存不可用时忽略 */ }
 }
 
 function updateNoteCharCount() {
@@ -3895,10 +4057,13 @@ function updateNoteCharCount() {
   cc.textContent = ((ta && ta.value) ? ta.value.length : 0) + '/5000';
 }
 
-// 字数提示随输入实时更新（textarea 为常驻 DOM，仅绑定一次）
+// 字数提示随输入实时更新，同时写入本地缓存（textarea 为常驻 DOM，仅绑定一次）
 (function() {
   var ta = document.getElementById('noteEditorContent');
-  if (ta) ta.addEventListener('input', updateNoteCharCount);
+  if (ta) ta.addEventListener('input', function() {
+    updateNoteCharCount();
+    saveNoteDraftToCache();
+  });
 })();
 
 function closeNoteEditor() {
@@ -3916,7 +4081,10 @@ function saveNote() {
   if (content === '') { showToast(t('notes.enterContent')); return; }
   postRequest('note_save.api', { token: getToken(), id: _notesEditingId, content: content }, function(err, res) {
     if (err || res.code !== 200) { showToast(t(res && res.msg) || t('notes.saveFailed')); return; }
+    // 保存成功后清除对应草稿缓存
+    var savedId = _notesEditingId;
     closeNoteEditor();
+    try { localStorage.removeItem(noteDraftKey(savedId)); } catch (e) { /* 忽略 */ }
     showToast(t('notes.saved'));
     loadNotes(true);
   });
@@ -3929,7 +4097,113 @@ function deleteNote(id, e) {
       if (err || res.code !== 200) { showToast(t(res && res.msg) || t('toast.deleteFailed')); return; }
       showToast(t('toast.deleteSuccess'));
       delete _notesData[id];
+      try { localStorage.removeItem(noteDraftKey(id)); } catch (ex) { /* 忽略 */ }
       loadNotes(true);
+    });
+  });
+}
+
+// 置顶/取消置顶笔记。target 为期望状态（true 置顶，false 取消）。
+function pinNote(id, target, e) {
+  if (e) e.stopPropagation();
+  postRequest('note_pin.api', { token: getToken(), id: id, pinned: target ? 1 : 0 }, function(err, res) {
+    if (err || res.code !== 200) { showToast(t(res && res.msg) || t('toast.submitFailed')); return; }
+    loadNotes(true);
+  });
+}
+
+// =================================================================
+// Admin: User Notes（管理端用户笔记查阅）
+// =================================================================
+var _adminNoteTargetUser = '';
+var _adminNoteSortOrder = 'desc';
+var _adminNoteLoading = false;
+
+function loadAdminNoteUsers() {
+  postRequest('admin_user_list.api', { token: getToken() }, function(err, res) {
+    var sel = document.getElementById('adminNoteUser');
+    if (!sel) return;
+    if (err || res.code !== 200 || !res.data) {
+      sel.innerHTML = '<option>' + t('admin.loadFailed') + '</option>';
+      return;
+    }
+    var html = '<option value="">' + t('admin.selectUserPlaceholder') + '</option>';
+    for (var i = 0; i < res.data.length; i++) {
+      html += '<option value="' + escAttr(res.data[i].FUsername) + '">' + escHtml(res.data[i].FNickname + ' (' + res.data[i].FUsername + ')') + '</option>';
+    }
+    sel.innerHTML = html;
+  });
+}
+
+// 绑定「浏览」按钮：读取下拉框目标用户并加载笔记列表（与用户文件页签一致的交互）
+document.getElementById('adminNoteBrowseBtn').addEventListener('click', function() {
+  var sel = document.getElementById('adminNoteUser');
+  _adminNoteTargetUser = sel ? sel.value : '';
+  if (!_adminNoteTargetUser) { showToast(t('toast.selectUser')); return; }
+  loadAdminNoteList();
+});
+
+function loadAdminNoteList() {
+  var container = document.getElementById('adminNoteList');
+  if (!container) return;
+  var targetUser = _adminNoteTargetUser;
+  if (!targetUser) { showToast(t('toast.selectUser')); return; }
+  // 面包屑显示当前选中的用户（昵称 (用户名)），与「用户文件」页一致（共用 renderAdminUserBreadcrumb）
+  renderAdminUserBreadcrumb('adminNoteBreadcrumb', 'adminNoteUser', targetUser);
+  container.innerHTML = '<div class="loading">' + t('files.loading') + '</div>';
+  postRequest('admin_note_list.api', { token: getToken(), targetUser: targetUser, page: 1, order: _adminNoteSortOrder }, function(err, res) {
+    if (err || res.code !== 200 || !res.data) {
+      container.innerHTML = '<div class="empty-state">' + t('files.loadFailed') + '</div>';
+      return;
+    }
+    var items = res.data || [];
+    if (items.length === 0) {
+      container.innerHTML = '<div class="empty-state">' + t('notes.empty') + '</div>';
+      return;
+    }
+    var html = '';
+    for (var i = 0; i < items.length; i++) {
+      var n = items[i];
+      var displayContent = safeNoteDecode(n.FContent);
+      html += '<div class="note-card" onclick="showAdminNoteView(' + n.FID + ', this)">' +
+        '<div class="note-content">' + escHtml(displayContent) + '</div>' +
+        '<div class="note-time">' + escHtml(n.FUpdateTime || n.FCreateTime || '') + '</div>' +
+        '<div class="note-actions">' +
+        '<button class="note-del" title="' + t('files.delete') + '" onclick="deleteAdminNote(' + n.FID + ', event)"><svg class="icon"><use href="#icon-trash"/></svg></button>' +
+        '</div>' +
+      '</div>';
+    }
+    container.innerHTML = html;
+  });
+}
+
+function onAdminNoteSortChange() {
+  var so = document.getElementById('adminNoteSortOrder');
+  if (so) _adminNoteSortOrder = so.value;
+  if (_adminNoteTargetUser) loadAdminNoteList();
+}
+
+// 只读全屏查看用户笔记正文
+function showAdminNoteView(id, cardEl) {
+  var contentEl = cardEl.querySelector('.note-content');
+  var text = contentEl ? contentEl.textContent : '';
+  var dlgHtml =
+    '<div class="share-dialog-header">' +
+      '<div class="share-dialog-title" data-i18n="nav.notes">笔记</div>' +
+      '<span class="share-dialog-close" onclick="closeDialog()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span>' +
+    '</div>' +
+    '<div class="share-dialog-body" style="white-space:pre-wrap;word-break:break-word;">' + escHtml(text) + '</div>' +
+    '<div class="dialog-actions"><button class="btn btn-outline btn-sm" onclick="closeDialog()" data-i18n="btn.close">关闭</button></div>';
+  showDialog(dlgHtml);
+}
+
+function deleteAdminNote(id, e) {
+  if (e) e.stopPropagation();
+  showConfirmDialog(t('dialog.confirmDelete'), function() {
+    postRequest('admin_note_delete.api', { token: getToken(), targetUser: _adminNoteTargetUser, id: id }, function(err, res) {
+      if (err || res.code !== 200) { showToast(t(res && res.msg) || t('toast.deleteFailed')); return; }
+      showToast(t('toast.deleteSuccess'));
+      loadAdminNoteList();
     });
   });
 }

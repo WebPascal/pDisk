@@ -5,7 +5,7 @@ try
   var username := ReadGlobalVar('_username');
   var isAdmin := StrToInt(ReadGlobalVar('_isAdmin'));
 
-  var res := json.parse(db.query('mydb', 'SELECT FShareID, FTitle, FPassword, FFiles, FCreateTime FROM tShares WHERE FUsername=:p1 ORDER BY FID DESC', username));
+  var res := json.parse(db.query('mydb', 'SELECT FShareID, FTitle, FPassword, FFiles, FCreateTime, FViews FROM tShares WHERE FUsername=:p1 ORDER BY FID DESC', username));
   var ret := json.NewObject;
   ret.code := 200;
   if (res.code = 200) then
@@ -19,6 +19,7 @@ try
       item.FPassword := res.data[i].FPassword;
       item.FFilesCount := json.parse(res.data[i].FFiles).length();
       item.FCreateTime := res.data[i].FCreateTime;
+      item.FViews := res.data[i].FViews;
       arr[i] := item;
     end;
     ret.data := arr;

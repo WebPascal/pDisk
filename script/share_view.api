@@ -44,6 +44,8 @@ try
 
   var ret := json.NewObject;
   ret.code := 200;
+  // 解锁成功：分享打开计数 +1（__check__ 预检不计）
+  db.exec('mydb', 'UPDATE tShares SET FViews=FViews+1 WHERE FShareID=:p1', shareId);
   var data := json.NewObject;
   data.title := res.data[0].FTitle;
   data.nickname := res.data[0].FNickname;

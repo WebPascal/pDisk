@@ -84,6 +84,7 @@
   <symbol id="icon-list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></symbol>
   <symbol id="icon-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></symbol>
   <symbol id="icon-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></symbol>
+  <symbol id="icon-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.77l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.77l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0-2 2 1 1 0 0 1 1 1z"/></symbol>
 </svg>
 
 <!-- Top Bar -->
@@ -339,6 +340,7 @@
     <div class="admin-sub-tab active" data-sub="users" data-i18n="admin.users">用户管理</div>
     <div class="admin-sub-tab" data-sub="reset-pwd" data-i18n="admin.resetPwd">重置密码</div>
     <div class="admin-sub-tab" data-sub="user-files" data-i18n="admin.userFiles">用户文件</div>
+    <div class="admin-sub-tab" data-sub="notes" data-i18n="admin.notes">用户笔记</div>
     <div class="admin-sub-tab" data-sub="shares" data-i18n="admin.shares">分享管理</div>
   </div>
 
@@ -429,6 +431,26 @@
     <div class="card">
       <h3 style="font-size:15px;margin-bottom:8px;" data-i18n="admin.shareList">分享记录</h3>
       <div id="adminShareList"><div class="loading" data-i18n="files.loading">加载中</div></div>
+    </div>
+  </div>
+
+  <!-- Admin: User Notes -->
+  <div class="admin-sub-page" id="admin-notes">
+    <div class="card">
+      <div class="form-group">
+        <label data-i18n="admin.selectUser">选择用户</label>
+        <select class="form-input" id="adminNoteUser"></select>
+      </div>
+      <button class="btn btn-primary btn-sm btn-block" id="adminNoteBrowseBtn" data-i18n="admin.browseFiles">浏览文件</button>
+      <div class="breadcrumb" id="adminNoteBreadcrumb" style="display:none;margin-top:12px;"></div>
+      <div class="file-sort-bar" style="margin-top:12px;">
+        <span class="file-sort-label" data-i18n="files.sortBy">排序</span>
+        <select class="file-sort-select" id="adminNoteSortOrder" onchange="onAdminNoteSortChange()">
+          <option value="desc" data-i18n="files.sortDesc">降序</option>
+          <option value="asc" data-i18n="files.sortAsc">升序</option>
+        </select>
+      </div>
+      <div id="adminNoteList" style="margin-top:8px;"></div>
     </div>
   </div>
 </div>

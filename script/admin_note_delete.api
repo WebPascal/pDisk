@@ -1,0 +1,35 @@
+include('/conn.cfg');
+include('/verify_token.api');
+
+try
+  var isAdmin := StrToInt(ReadGlobalVar('_isAdmin'));
+  if isAdmin <> 1 then
+  begin
+    writeln('{"code":403,"msg":"auth.adminRequired"}');
+    exit;
+  end;
+
+  var id := StrToIntDef(request.Params['id'], 0);
+  if id < 1 then
+  begin
+    writeln('{"code":400,"msg":"api.paramIncomplete"}');
+    exit;
+  end;
+
+  var targetUser := URLEncode.Decode(request.Params['targetUser'], false);
+
+  // 确认该笔记属于目标用户
+  var checkRes := json.parse(db.query('mydb', 'SELECT FID FROM tNotes WHERE FID=:p1 AND FUsername=:p2', id, targetUser));
+  if (checkRes.code <> 200) or (checkRes.data.length() = 0) then
+  begin
+    writeln('{"code":404,"msg":"user.targetNotExist"}');
+    exit;
+  end;
+
+  db.exec('mydb', 'DELETE FROM tNotes WHERE FID=:p1 AND FUsername=:p2', id, targetUser);
+  writeln('{"code":200,"msg":"api.deleteSuccess"}');
+except on E : Exception do
+begin
+  writeln('{"code":500,"msg":"' + E.Message + '"}');
+end;
+end;

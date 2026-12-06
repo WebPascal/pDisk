@@ -10,12 +10,13 @@
 - **文件上传** — 拖拽上传、多文件队列、进度显示、保留原始文件名
 - **文件下载** — 按原始文件名下载，支持下载进度列表、多文件并发下载与完成后自动保存
 - **文件改名** — 文件列表支持改名（仅修改显示的文件名，扩展名不可改，服务器实际文件名不变），旧分享中的文件名不受影响
-- **文件分享** — 密码保护分享链接，分享页支持预览/下载/播放
+- **文件分享** — 密码保护分享链接，分享页支持预览/下载/播放，列表显示解锁次数
 - **目录管理** — 创建、浏览、删除；树形视图支持跨目录复制
 - **文件预览** — 图片、音频、视频、PDF、DOCX、XLSX、PPTX、常见文本文件
 - **音乐播放器** — 播放列表、播放模式（顺序/随机/单曲循环）、首尾跳过 8 秒
+- **笔记** — 纯文本速记，单条上限 5000 字，支持置顶与本地草稿自动恢复
 - **磁盘配额** — 按用户设置配额，可配置默认配额
-- **后台管理** — 用户列表/启用禁用/删除、文件浏览、文件删除、分享管理
+- **后台管理** — 用户列表/启用禁用/删除、文件浏览、文件删除、分享管理、用户笔记查阅与删除
 - **磁盘同步** — 文件系统与数据库双向校准，含文件大小校验
 - **多语言** — 47 个语言包，根据浏览器语言自动切换
 - **响应式界面** — 移动端和桌面端，悬浮按钮支持拖拽记忆位置
@@ -92,6 +93,7 @@ pDisk/
 │   ├── note_save.api    # 保存笔记（新建/更新）
 │   ├── note_list.api    # 笔记列表（分页 + 关键词）
 │   ├── note_delete.api  # 删除笔记
+│   ├── note_pin.api     # 笔记置顶/取消置顶
 │   ├── share_create.api   # 创建分享链接
 │   ├── share_delete.api   # 删除分享
 │   ├── share_view.api     # 查看分享页
@@ -105,14 +107,18 @@ pDisk/
 │   ├── admin_file_browse.api# 后台：浏览用户文件
 │   ├── admin_file_delete.api# 后台：删除用户文件
 │   ├── admin_dir_delete.api # 后台：删除用户目录
+│   ├── admin_note_list.api# 后台：查看用户笔记
+│   ├── admin_note_delete.api# 后台：删除用户笔记
 │   ├── reset_pwd_request.api# 申请重置密码
 │   ├── reset_pwd_list.api # 列出待处理重置申请
 │   ├── reset_pwd_process.api# 处理重置申请
 │   ├── sync_disk_usage.api# 磁盘双向同步
-│   ├── init_db.api        # 初始化数据库（用后删除）
-│   ├── init_db_share.api  # 重置分享数据（用后删除）
-│   ├── init_db_notes.api  # 为已有数据库补充笔记表
-│   └── init_settings.api  # 初始化配置
+│   ├── init_db.api        # 初始化数据库（1.17，用后删除）
+│   ├── init_db_share.api  # 重置分享数据（1.17，用后删除）
+│   ├── init_db_notes.api  # 为已有数据库补充笔记表（1.16，用后删除）
+│   ├── init_db_note_pin.api # 为已有数据库补充笔记置顶列（1.17，用后删除）
+│   ├── init_db_share_counts.api # 为已有数据库补充分享解锁计数字段（1.17，用后删除）
+│   └── init_settings.api  # 初始化配置（用后删除）
 ├── www/
 │   ├── index.html         # 单页应用
 │   ├── css/style.css      # 样式
@@ -146,6 +152,7 @@ pDisk/
 | `/ask/note_save.api` | POST | 保存笔记（新建或更新，正文上限 5000 字） |
 | `/ask/note_list.api` | GET | 笔记列表（page、可选关键词） |
 | `/ask/note_delete.api` | POST | 删除笔记（fid） |
+| `/ask/note_pin.api` | POST | 笔记置顶/取消置顶（id、pinned） |
 | `/ask/share_create.api` | POST | 创建分享链接 |
 | `/ask/share_delete.api` | POST | 删除分享 |
 | `/ask/share_view.api` | GET | 查看分享页 |
@@ -159,6 +166,8 @@ pDisk/
 | `/ask/admin_file_browse.api` | GET | 后台：浏览用户文件 |
 | `/ask/admin_file_delete.api` | POST | 后台：删除用户文件 |
 | `/ask/admin_dir_delete.api` | POST | 后台：删除用户目录 |
+| `/ask/admin_note_list.api` | GET | 后台：查看用户笔记（用户、页码、排序） |
+| `/ask/admin_note_delete.api` | POST | 后台：删除用户笔记（用户、fid） |
 | `/ask/reset_pwd_request.api` | POST | 申请重置密码 |
 | `/ask/reset_pwd_list.api` | GET | 列出待处理重置申请 |
 | `/ask/reset_pwd_process.api` | POST | 批准/驳回重置申请 |
@@ -168,6 +177,14 @@ pDisk/
 ## 升级日志
 
 > `+` 新增 · `>` 修正 · `-` 去除 · `^` 调整
+
+### 1.17
+- `+` 笔记新增「置顶」功能：卡片右下角图钉按钮，置顶笔记恒列最前并加紫色左边框；
+- `+` 编辑笔记时正文随输入写入本地缓存，误关窗口再打开可恢复未保存内容，保存成功后自动清除；
+- `+` 分享页解锁成功时计数 +1，「我的分享 / 分享管理」列表右上角显示解锁次数徽标（0 时不显示）；
+- `+` 管理页新增「用户笔记」页签（位于用户文件与分享管理之间），可查阅并删除指定用户的笔记；新接口 `/ask/note_pin.api`、`/ask/admin_note_list.api`、`/ask/admin_note_delete.api`；
+- `>` 修复 xlsx 在线预览中部分单元格显示异常的问题：公式、超链接、富文本、错误值等类型单元格之前会显示为 [object Object] 或空白，现统一展平为实际内容；合并单元格之前按普通单元格分开显示，现按合并区域正确显示（colspan/rowspan）；
+- `^` 数据库 `tNotes` 增加 `FIsPinned`、`tShares` 增加 `FViews` 列；新增 `init_db_note_pin.api`、`init_db_share_counts.api` 迁移脚本（用后删除）。
 
 ### 1.16
 - `+` 新增笔记功能：底部导航在「我的」右侧增加「笔记」页签，用于临时速记纯文本记录，单条上限 5000 字；

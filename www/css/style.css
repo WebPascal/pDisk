@@ -220,9 +220,11 @@ input, button, select, textarea { font-family: inherit; font-size: inherit; outl
 .dir-tree-item-label { user-select: none; }
 
 /* ===== Admin ===== */
-.admin-sub-tabs { display: flex; border-bottom: 2px solid #e5e7eb; margin-bottom: 12px; }
-.admin-sub-tab { flex: 1; text-align: center; padding: 10px 8px; cursor: pointer; color: #999; font-weight: 500; border-bottom: 2px solid transparent; margin-bottom: -2px; transition: all 0.2s; font-size: 13px; user-select: none; }
+.admin-sub-tabs { display: flex; border-bottom: 2px solid #e5e7eb; margin-bottom: 12px; padding-bottom: 2px; overflow-x: auto; -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; scrollbar-width: none; }
+.admin-sub-tabs::-webkit-scrollbar { display: none; }
+.admin-sub-tab { flex: 0 0 auto; scroll-snap-align: start; white-space: nowrap; text-align: center; padding: 10px 14px; min-width: 72px; cursor: pointer; color: #999; font-weight: 500; border-bottom: 2px solid transparent; margin-bottom: -2px; transition: all 0.2s; font-size: 13px; user-select: none; }
 .admin-sub-tab.active { color: #3b82f6; border-bottom-color: #3b82f6; }
+.admin-sub-tabs.dragging { cursor: grabbing; user-select: none; scroll-snap-type: none; }
 .admin-sub-page { display: none; }
 .admin-sub-page.active { display: block; }
 
@@ -393,8 +395,8 @@ input, button, select, textarea { font-family: inherit; font-size: inherit; outl
 .share-empty { padding: 16px; text-align: center; color: #9ca3af; font-size: 13px; }
 
 /* ===== My Shares List ===== */
-.share-item { padding: 10px 12px; border-bottom: 1px solid #f3f4f6; font-size: 13px; }
-.share-item-title { font-weight: 500; margin-bottom: 4px; }
+.share-item { position: relative; padding: 10px 12px; border-bottom: 1px solid #f3f4f6; font-size: 13px; }
+.share-item-title { font-weight: 500; margin-bottom: 4px; padding-right: 40px; }
 .share-item-meta { font-size: 11px; color: #6b7280; margin-bottom: 6px; }
 .share-item-actions { display: flex; gap: 6px; }
 .share-action-btn { padding: 3px 8px; border-radius: 4px; font-size: 11px; cursor: pointer; border: none; color: #fff; }
@@ -406,6 +408,8 @@ input, button, select, textarea { font-family: inherit; font-size: inherit; outl
 .share-btn-del:hover { background: #dc2626; }
 .share-btn-qr { background: #f97316; }
 .share-btn-qr:hover { background: #ea580c; }
+/* 分享解锁次数徽标：行末尾右上角（纯数字，>0 时显示） */
+.share-views-badge { position: absolute; top: 8px; right: 10px; min-width: 20px; height: 20px; line-height: 20px; padding: 0 6px; box-sizing: border-box; background: #8b5cf6; color: #fff; font-size: 11px; font-weight: 600; text-align: center; border-radius: 10px; }
 
 /* ===== QR code dialog ===== */
 .qr-dialog { display:flex;flex-direction:column;align-items:center;gap:12px;padding:20px; }
@@ -564,9 +568,19 @@ input, button, select, textarea { font-family: inherit; font-size: inherit; outl
 .note-card:hover { box-shadow: 0 2px 8px rgba(0,0,0,0.10); }
 .note-content { display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-wrap; word-break: break-word; font-size: 14px; line-height: 1.6; color: #374151; }
 .note-time { font-size: 12px; color: #9ca3af; margin-top: 8px; }
-.note-del { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; background: transparent; border: none; border-radius: 8px; color: #9ca3af; cursor: pointer; transition: color 0.2s, background 0.2s; -webkit-tap-highlight-color: transparent; }
+/* 操作按钮列：位于卡片右上角，一列排布（删除在上、置顶在下），中间留间距防误触 */
+.note-actions { position: absolute; top: 8px; right: 8px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.note-del { width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; background: transparent; border: none; border-radius: 8px; color: #9ca3af; cursor: pointer; transition: color 0.2s, background 0.2s; -webkit-tap-highlight-color: transparent; flex-shrink: 0; }
 .note-del:hover { color: #ef4444; background: #fee2e2; }
 .note-del svg { width: 16px; height: 16px; }
+/* 置顶按钮：图标按钮，悬停显示 notes.pin 提示文字（title） */
+.note-pin { width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; background: transparent; border: none; border-radius: 8px; color: #9ca3af; cursor: pointer; transition: color 0.2s, background 0.2s; -webkit-tap-highlight-color: transparent; flex-shrink: 0; }
+.note-pin:hover { color: #8b5cf6; background: #ede9fe; }
+.note-pin svg { width: 16px; height: 16px; }
+.note-pin-active { color: #8b5cf6; }
+.note-pin-active svg { fill: #8b5cf6; stroke: #8b5cf6; }
+/* 置顶卡片高亮左边框 */
+.note-card.note-card-pinned { border-left: 3px solid #8b5cf6; }
 .notes-load-more { text-align: center; padding: 12px; color: #999; font-size: 13px; }
 /* ===== Notes 补充：新建按钮 / 间距 / 字数提示 ===== */
 .notes-head { margin-bottom: 12px; }

@@ -2,7 +2,7 @@ include('/conn.cfg');
 
 try
   db.exec('mydb', 'DROP TABLE IF EXISTS tNotes');
-  db.exec('mydb', 'CREATE TABLE IF NOT EXISTS tNotes (FID INTEGER PRIMARY KEY AUTOINCREMENT, FUsername TEXT NOT NULL, FContent TEXT NOT NULL, FCreateTime TEXT NOT NULL, FUpdateTime TEXT NOT NULL);');
+  db.exec('mydb', 'CREATE TABLE IF NOT EXISTS tNotes (FID INTEGER PRIMARY KEY AUTOINCREMENT, FUsername TEXT NOT NULL, FContent TEXT NOT NULL, FCreateTime TEXT NOT NULL, FUpdateTime TEXT NOT NULL, FIsPinned INTEGER DEFAULT 0);');
   db.exec('mydb', 'CREATE INDEX IF NOT EXISTS idxNotesUserTime ON tNotes (FUsername, FUpdateTime DESC);');
   writeln('{"code":200,"msg":"Notes table ready."}');
 except on E : Exception do

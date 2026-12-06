@@ -9,7 +9,7 @@ try
     exit;
   end;
 
-  var res := json.parse(db.query('mydb', 'SELECT FShareID, FTitle, FPassword, FUsername, FNickname, FFiles, FCreateTime FROM tShares ORDER BY FID DESC'));
+  var res := json.parse(db.query('mydb', 'SELECT FShareID, FTitle, FPassword, FUsername, FNickname, FFiles, FCreateTime, FViews FROM tShares ORDER BY FID DESC'));
   var ret := json.NewObject;
   ret.code := 200;
   if (res.code = 200) then
@@ -25,6 +25,7 @@ try
       item.FNickname := res.data[i].FNickname;
       item.FFilesCount := json.parse(res.data[i].FFiles).length();
       item.FCreateTime := res.data[i].FCreateTime;
+      item.FViews := res.data[i].FViews;
       arr[i] := item;
     end;
     ret.data := arr;

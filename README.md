@@ -10,12 +10,13 @@ A lightweight self-hosted cloud disk system built on WebPascal 5. Supports file 
 - **File upload** — drag-and-drop, multi-file queue, progress display, original filename preservation
 - **File download** — by original filename, with download progress list, multi-file concurrent download, and auto-save on completion
 - **File rename** — rename files from the file list (only the display name changes; the extension is locked and the actual stored file on the server is untouched); file names shown in existing shares are unaffected
-- **File sharing** — password-protected share links, view/download/play from share page
+- **File sharing** — password-protected share links, view/download/play from the share page, unlock count shown in the share lists
 - **Directory management** — create, browse, delete; tree view for cross-directory copy
 - **File preview** — images, audio, video, PDF, DOCX, XLSX, PPTX, common text files
 - **Music player** — playlist, play modes (sequential / random / single loop), 8-second skip
+- **Notes** — quick plain-text scratch records, up to 5,000 characters each, with pinning and automatic local draft recovery
 - **Disk quota** — per-user quota, configurable default quota
-- **Admin panel** — user list / enable-disable / delete, file browsing, file deletion, share management
+- **Admin panel** — user list / enable-disable / delete, file browsing, file deletion, share management, user notes review and deletion
 - **Disk sync** — bidirectional calibration between filesystem and database, with size validation
 - **Multi-language** — 47 locale files, auto-detects browser language
 - **Responsive UI** — mobile and desktop, floating buttons are draggable and remember their position
@@ -92,6 +93,7 @@ pDisk/
 │   ├── note_save.api    # Save note (create/update)
 │   ├── note_list.api    # List notes (page + keyword)
 │   ├── note_delete.api  # Delete note
+│   ├── note_pin.api     # Pin / unpin a note
 │   ├── share_create.api # Create share link
 │   ├── share_delete.api # Delete share
 │   ├── share_view.api   # View share page
@@ -105,14 +107,18 @@ pDisk/
 │   ├── admin_file_browse.api# Admin: browse user files
 │   ├── admin_file_delete.api# Admin: delete user file
 │   ├── admin_dir_delete.api# Admin: delete user directory
+│   ├── admin_note_list.api# Admin: view user notes
+│   ├── admin_note_delete.api# Admin: delete user note
 │   ├── reset_pwd_request.api# Request password reset
 │   ├── reset_pwd_list.api# List pending reset requests
 │   ├── reset_pwd_process.api# Process reset request
 │   ├── sync_disk_usage.api# Bidirectional disk sync
-│   ├── init_db.api      # Initialize database (delete after use)
-│   ├── init_db_share.api# Reset share data (delete after use)
-│   ├── init_db_notes.api# Add notes table to existing DB
-│   └── init_settings.api# Initialize settings
+│   ├── init_db.api      # Initialize database (v1.17, delete after use)
+│   ├── init_db_share.api# Reset share data (v1.17, delete after use)
+│   ├── init_db_notes.api# Add notes table to existing DB (v1.16, delete after use)
+│   ├── init_db_note_pin.api# Add note pin column to existing DB (v1.17, delete after use)
+│   ├── init_db_share_counts.api# Add share view-count column to existing DB (v1.17, delete after use)
+│   └── init_settings.api# Initialize settings (delete after use)
 ├── www/
 │   ├── index.html        # Single-page application
 │   ├── css/style.css     # Styles
@@ -146,6 +152,7 @@ All endpoints return JSON: `{"code": 200, "msg": "...", "data": {...}}`
 | `/ask/note_save.api` | POST | Save note (create or update; content up to 5,000 chars) |
 | `/ask/note_list.api` | GET | List my notes (page, optional keyword) |
 | `/ask/note_delete.api` | POST | Delete note (fid) |
+| `/ask/note_pin.api` | POST | Pin / unpin a note (id, pinned) |
 | `/ask/share_create.api` | POST | Create share link |
 | `/ask/share_delete.api` | POST | Delete share |
 | `/ask/share_view.api` | GET | View share page |
@@ -159,6 +166,8 @@ All endpoints return JSON: `{"code": 200, "msg": "...", "data": {...}}`
 | `/ask/admin_file_browse.api` | GET | Admin: browse user files |
 | `/ask/admin_file_delete.api` | POST | Admin: delete user file |
 | `/ask/admin_dir_delete.api` | POST | Admin: delete user directory |
+| `/ask/admin_note_list.api` | GET | Admin: view user notes (user, page, order) |
+| `/ask/admin_note_delete.api` | POST | Admin: delete user note (user, fid) |
 | `/ask/reset_pwd_request.api` | POST | Request password reset |
 | `/ask/reset_pwd_list.api` | GET | List pending resets |
 | `/ask/reset_pwd_process.api` | POST | Approve/deny reset |
@@ -168,6 +177,14 @@ All endpoints return JSON: `{"code": 200, "msg": "...", "data": {...}}`
 ## Release History
 
 > `+` add · `>` fix · `-` remove · `^` adjust
+
+### 1.17
+- `+` Notes pinning: a push-pin button at the bottom-right of each note card; pinned notes always sort to the top and get a purple left border;
+- `+` While editing a note, the body is written to local cache on every keystroke so an accidentally-closed window restores the unsaved content; the draft is cleared automatically on successful save;
+- `+` Share unlock success increments a counter; "My Shares / Share Management" lists show the unlock count as a top-right badge (hidden when 0);
+- `+` A new "User Notes" admin tab (between User Files and Share Management) to review and delete a given user's notes; new APIs `/ask/note_pin.api`, `/ask/admin_note_list.api`, `/ask/admin_note_delete.api`;
+- `>` Fixed XLSX online preview showing `[object Object]` or blank for some cell types; formula, hyperlink, rich-text and error cells are now flattened to their actual content, and merged cells now render as merged regions (colspan/rowspan) instead of being shown apart.
+- `^` `tNotes` gains an `FIsPinned` column and `tShares` gains an `FViews` column; new migration scripts `init_db_note_pin.api`, `init_db_share_counts.api` (delete after use).
 
 ### 1.16
 - `+` Notes feature: a new "Notes" tab in the bottom navigation, right of "Profile", for quick plain-text scratch records, up to 5,000 characters per note;

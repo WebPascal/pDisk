@@ -1,0 +1,31 @@
+include('/conn.cfg');
+include('/verify_token.api');
+
+try
+  var id := StrToIntDef(request.Params['id'], 0);
+  if id < 1 then
+  begin
+    writeln('{"code":400,"msg":"api.paramIncomplete"}');
+    exit;
+  end;
+
+  var pinned := StrToIntDef(request.Params['pinned'], 0);
+  if pinned <> 1 then pinned := 0;
+
+  var username := ReadGlobalVar('_username');
+
+  // 先确认本人拥有该笔记
+  var checkRes := json.parse(db.query('mydb', 'SELECT FID FROM tNotes WHERE FID=:p1 AND FUsername=:p2', id, username));
+  if (checkRes.code <> 200) or (checkRes.data.length() = 0) then
+  begin
+    writeln('{"code":404,"msg":"user.targetNotExist"}');
+    exit;
+  end;
+
+  db.exec('mydb', 'UPDATE tNotes SET FIsPinned=:p1 WHERE FID=:p2 AND FUsername=:p3', pinned, id, username);
+  writeln('{"code":200,"msg":"api.saveSuccess"}');
+except on E : Exception do
+begin
+  writeln('{"code":500,"msg":"' + E.Message + '"}');
+end;
+end;

@@ -1,0 +1,11 @@
+include('/conn.cfg');
+
+try
+  // 为已有部署的 tShares 补充 FViews（分享解锁次数）列
+  db.exec('mydb', 'ALTER TABLE tShares ADD COLUMN FViews INTEGER DEFAULT 0');
+  writeln('{"code":200,"msg":"Share views column added."}');
+except on E : Exception do
+begin
+  writeln('{"code":500,"msg":"' + E.Message + '"}');
+end;
+end;

@@ -18,11 +18,11 @@ try
   begin
     // FContent 入库前已做 URL 编码，关键词需做同样编码后再 LIKE 匹配
     var kw := URLEncode.Encode(keyword, false);
-    res := json.parse(db.query('mydb', 'SELECT FID, FContent, FCreateTime, FUpdateTime FROM tNotes WHERE FUsername=:p1 AND FContent LIKE :p2 ORDER BY FUpdateTime DESC, FID DESC LIMIT :p3 OFFSET :p4', username, '%' + kw + '%', pageSize, offset));
+    res := json.parse(db.query('mydb', 'SELECT FID, FContent, FCreateTime, FUpdateTime, FIsPinned FROM tNotes WHERE FUsername=:p1 AND FContent LIKE :p2 ORDER BY FIsPinned DESC, FUpdateTime DESC, FID DESC LIMIT :p3 OFFSET :p4', username, '%' + kw + '%', pageSize, offset));
   end
   else
   begin
-    res := json.parse(db.query('mydb', 'SELECT FID, FContent, FCreateTime, FUpdateTime FROM tNotes WHERE FUsername=:p1 ORDER BY FUpdateTime DESC, FID DESC LIMIT :p2 OFFSET :p3', username, pageSize, offset));
+    res := json.parse(db.query('mydb', 'SELECT FID, FContent, FCreateTime, FUpdateTime, FIsPinned FROM tNotes WHERE FUsername=:p1 ORDER BY FIsPinned DESC, FUpdateTime DESC, FID DESC LIMIT :p2 OFFSET :p3', username, pageSize, offset));
   end;
 
   var ret := json.NewObject;
@@ -37,6 +37,7 @@ try
       item.FContent := res.data[i].FContent;
       item.FCreateTime := res.data[i].FCreateTime;
       item.FUpdateTime := res.data[i].FUpdateTime;
+      item.FIsPinned := res.data[i].FIsPinned;
       arr[i] := item;
     end;
     ret.data := arr;
