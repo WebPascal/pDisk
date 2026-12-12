@@ -178,6 +178,12 @@ All endpoints return JSON: `{"code": 200, "msg": "...", "data": {...}}`
 
 > `+` add · `>` fix · `-` remove · `^` adjust
 
+### 1.18
+- `+` Files page supports drag-and-drop upload; tasks are added to the upload dialog automatically, targeting the current directory;
+- `+` Other pages silently suppress file drop to prevent the browser from navigating to local files;
+- `>` Fixed multi-select file deletion on the Files and admin pages incorrectly reporting "Deletion completed" when some deletions failed;
+- `^` File names in the Files page, admin user files, and the share view no longer truncate; long names now wrap to display in full.
+
 ### 1.17
 - `+` Notes pinning: a push-pin button at the bottom-right of each note card; pinned notes always sort to the top and get a purple left border;
 - `+` While editing a note, the body is written to local cache on every keystroke so an accidentally-closed window restores the unsaved content; the draft is cleared automatically on successful save;

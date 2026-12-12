@@ -41,16 +41,21 @@ try
     exit;
   end;
 
-  // 删除文件
-  File.Delete(filePath);
+  // 删除文件（检查返回结果，失败则回报 500，与 file_delete.api 保持一致）
+  if File.Delete(filePath) then
+  begin
+    // 从 tFileRecords 表中删除对应记录
+    db.exec('mydb', 'DELETE FROM tFileRecords WHERE FStoredPath=:p1', filePath);
 
-  // 从 tFileRecords 表中删除对应记录
-  db.exec('mydb', 'DELETE FROM tFileRecords WHERE FStoredPath=:p1', filePath);
-
-  var ret := json.NewObject;
-  ret.code := 200;
-  ret.msg := 'file.deleteSuccess';
-  writeln(json.stringify(ret));
+    var ret := json.NewObject;
+    ret.code := 200;
+    ret.msg := 'file.deleteSuccess';
+    writeln(json.stringify(ret));
+  end
+  else
+  begin
+    writeln('{"code":500,"msg":"file.deleteFailed"}');
+  end;
 except on E : Exception do
 begin
   writeln('{"code":500,"msg":"' + E.Message + '"}');

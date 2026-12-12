@@ -143,7 +143,7 @@ input, button, select, textarea { font-family: inherit; font-size: inherit; outl
 .file-item .file-icon.dir { color: #f59e0b; }
 .file-item .file-icon.file { color: #3b82f6; }
 .file-item .file-info { flex: 1; min-width: 0; }
-.file-item .file-name { font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-item .file-name { font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
 .file-item .file-meta { font-size: 11px; color: #999; margin-top: 2px; }
 .file-item .file-actions { display: none; gap: 4px; position: absolute; right: 40px; top: 50%; transform: translateY(-50%); z-index: 10; background: #fff; padding: 4px 8px; border-radius: 6px; box-shadow: 0 2px 8px rgba(0,0,0,0.12); }
 .file-item .file-actions.show { display: flex; }
@@ -278,6 +278,16 @@ input, button, select, textarea { font-family: inherit; font-size: inherit; outl
 .file-item .file-icon svg.icon { width: 24px; height: 24px; margin-top: -5px; }
 .empty-state .empty-icon svg.icon { width: 48px; height: 48px; margin-bottom: 12px; }
 .upload-area .upload-icon svg.icon { width: 48px; height: 48px; }
+
+/* 文件页拖放上传遮罩：覆盖整个文件页，提示上传目标为当前目录 */
+#filesDropOverlay { display: none; position: fixed; inset: 0; z-index: 9000; background: rgba(59,130,246,0.12); border: 3px dashed #3b82f6; align-items: center; justify-content: center; pointer-events: none; }
+#filesDropOverlay.show { display: flex; }
+.files-drop-box { background: #fff; border-radius: 16px; box-shadow: 0 8px 32px rgba(59,130,246,0.25); padding: 32px 48px; text-align: center; max-width: 80%; pointer-events: auto; cursor: pointer; }
+.files-drop-icon { color: #3b82f6; }
+.files-drop-icon .icon { width: 48px; height: 48px; }
+.files-drop-text { margin-top: 12px; font-size: 16px; color: #333; font-weight: 500; }
+.files-drop-path { margin-top: 6px; font-size: 13px; color: #3b82f6; font-family: monospace; }
+.files-drop-hint { margin-top: 8px; font-size: 12px; color: #999; }
 
 /* ===== File name cursor for media types ===== */
 .file-name-img { cursor: pointer; color: #3b82f6; }
@@ -439,7 +449,7 @@ input, button, select, textarea { font-family: inherit; font-size: inherit; outl
 .share-view-file-list li { padding: 10px 12px; border: 1px solid #e5e7eb; border-radius: 6px; margin-bottom: 6px; font-size: 14px; display: flex; align-items: center; gap: 8px; position: relative; }
 .share-view-file-list li.selected { background: #f0f7ff; border-color: #bfdbfe; }
 .share-view-file-list li .file-info { flex: 1; min-width: 0; }
-.share-view-file-list li .file-name-link { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #374151; display: block; }
+.share-view-file-list li .file-name-link { overflow-wrap: anywhere; color: #374151; display: block; }
 .share-view-file-list li .file-meta { font-size: 11px; color: #9ca3af; margin-top: 2px; }
 .share-view-copy-btn, .share-view-dl-btn { cursor: pointer; font-size: 12px; padding: 4px 10px; border-radius: 4px; color: #fff; text-decoration: none; display: inline-block; border: none; }
 .share-view-copy-btn { background: #3b82f6; }
@@ -489,7 +499,7 @@ input, button, select, textarea { font-family: inherit; font-size: inherit; outl
 .file-btn-orange:visited, .file-btn-blue:visited { color: #fff; text-decoration: none; }
 
 /* ===== Share view file-name link (clickable for media types) ===== */
-.share-view-file-list li .file-name-link { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #374151; }
+.share-view-file-list li .file-name-link { flex: 1; overflow-wrap: anywhere; color: #374151; }
 .share-view-file-list li .file-name-link-img { cursor: pointer; color: #3b82f6; }
 .share-view-file-list li .file-name-link-img:hover { text-decoration: underline; }
 .share-view-file-list li .file-name-link-audio { cursor: pointer; color: #3b82f6; }

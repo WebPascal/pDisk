@@ -243,6 +243,15 @@
       <button class="btn btn-outline btn-sm" id="goBackBtn"><svg class="icon" style="vertical-align:middle;margin-right:2px;"><use href="#icon-arrow-up"/></svg> <span data-i18n="files.goUp">返回上级</span></button>
     </div>
   </div>
+  <!-- 文件页拖放上传遮罩（DOM 常驻、仅切换 display；任务自动添加到上传窗口，目标为当前目录） -->
+  <div id="filesDropOverlay">
+    <div class="files-drop-box">
+      <div class="files-drop-icon"><svg class="icon icon-lg"><use href="#icon-cloud-upload"/></svg></div>
+      <div class="files-drop-text" data-i18n="upload.clickOrDrag">拖拽文件到此处</div>
+      <div class="files-drop-path"></div>
+      <div class="files-drop-hint" data-i18n="upload.supportedFormats">支持任意格式文件，可多选</div>
+    </div>
+  </div>
 </div>
 
 <!-- ===== Page: Profile ===== -->

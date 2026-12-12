@@ -623,8 +623,8 @@ function formatEta(sec) {
 }
 window.formatEta = formatEta;
 
-// 在指定 DOM 容器内启动一次上传（目标：queueEl/summaryEl，可选 dir）
-function startUpload(files, dir) {
+// 在指定 DOM 容器内启动一次上传（目标：queueEl/summaryEl，可选 dir，可选 onBatchComplete 回调）
+function startUpload(files, dir, onBatchComplete) {
   var token = getToken();
   if (!token) { showToast(t('toast.pleaseLogin')); navigateTo('login'); return; }
 
@@ -718,6 +718,8 @@ function startUpload(files, dir) {
       summaryEl.textContent = t('upload.completedCount', { done: doneAll, total: totalAll });
       loadRecentFiles();
       updateFabBadge();
+      // 批次完成回调（如文件页拖放上传完成后刷新当前目录列表）
+      if (onBatchComplete) onBatchComplete();
       // 本批次活跃计数减一
       window._activeUploadCounters--;
       // 只有列表中所有批次全部完成才提示一次（原设计：整列表完成才提示）
@@ -978,6 +980,85 @@ function toggleUploadDialog(show) {
     overlay.style.display = 'none';
   }
 }
+
+// =================================================================
+// 文件页拖放上传：整个文件页为拖放区，任务自动添加到上传窗口（对话框），目标为当前目录
+// =================================================================
+(function() {
+  var overlay = document.getElementById('filesDropOverlay');
+  var boxEl = overlay ? overlay.querySelector('.files-drop-box') : null;
+  var pathEl = overlay ? overlay.querySelector('.files-drop-path') : null;
+  if (!overlay) return;
+
+  // 上传窗口是否打开（DOM 常驻，仅切换 display）
+  function uploadDialogOpen() {
+    var dlg = document.getElementById('uploadDialogOverlay');
+    return dlg && dlg.style.display !== 'none';
+  }
+
+  // 显示遮罩并渲染当前目录提示（自动获取当前目录）
+  // 上传窗口已打开时不再显示：窗口自带拖放区，避免两层遮罩叠加且无法关闭
+  function showDropOverlay() {
+    if (uploadDialogOpen()) return;
+    var dir = getUploadTargetDir();
+    if (pathEl) {
+      var userRoot = '/up/' + getUsername() + '/';
+      var rel = '';
+      if (dir && dir.indexOf(userRoot) === 0) rel = dir.substring(userRoot.length);
+      pathEl.textContent = t('upload.dialog.dirHint', { path: rel || '/' });
+      pathEl.style.display = 'block';
+    }
+    overlay.classList.add('show');
+  }
+  function hideDropOverlay() { overlay.classList.remove('show'); }
+
+  // 仅在文件页激活时响应拖放（其它页面保持浏览器默认行为，如跨标签拖拽）
+  function isFilesPageActive() {
+    var activePage = document.querySelector('.page.active');
+    return activePage && activePage.id === 'page-files';
+  }
+
+  document.addEventListener('dragover', function(e) {
+    if (!isFilesPageActive()) return;
+    e.preventDefault();
+    showDropOverlay();
+  });
+
+  document.addEventListener('dragleave', function(e) {
+    // 拖出窗口（相关目标为 null）或离开文件页时隐藏遮罩
+    if (!isFilesPageActive() || e.relatedTarget === null) hideDropOverlay();
+  });
+
+  document.addEventListener('drop', function(e) {
+    if (!isFilesPageActive()) return;
+    e.preventDefault();
+    // 无论落点，先收起遮罩（避免落在上传窗口等区域时残留）
+    hideDropOverlay();
+    if (!e.dataTransfer || !e.dataTransfer.files || e.dataTransfer.files.length === 0) return;
+    // 上传窗口自身有拖放处理（bindUploadArea），避免重复入队
+    if (e.target.closest && e.target.closest('#uploadDialogOverlay')) return;
+    // 目标目录 = 当前目录；任务进入常驻上传窗口（与 FAB 上传同一队列）
+    var dir = getUploadTargetDir();
+    startUpload(e.dataTransfer.files, dir, function() { loadFileList(); });
+    // 自动打开上传窗口，让用户看到任务进度
+    toggleUploadDialog(true);
+  });
+
+  // 其他页面：拖放文件一律静默阻止（防止浏览器导航到本地文件/下载），不做任何提示
+  document.addEventListener('dragover', function(e) {
+    if (isFilesPageActive()) return; // 文件页的 dragover 已由上方监听器处理
+    e.preventDefault();
+  });
+  document.addEventListener('drop', function(e) {
+    if (isFilesPageActive()) return;
+    e.preventDefault();
+  });
+
+  // 手动关闭兜底：点击遮罩卡片即可收起（处理拖放取消等导致遮罩残留的情况）
+  if (boxEl) {
+    boxEl.addEventListener('click', hideDropOverlay);
+  }
+})();
 
 // =================================================================
 // Recent Files (shared helper)
@@ -2136,15 +2217,16 @@ function batchDelete() {
   if (paths.length === 0) return;
   showConfirmDialog(t('dialog.confirmBatchDelete', { n: paths.length }), function() {
     var token = getToken();
-    var done = 0, total = paths.length;
+    var done = 0, failed = 0, total = paths.length;
     paths.forEach(function(p) {
       postRequest('file_delete.api', { token: token, path: p }, function(err, res) {
         done++;
+        if (err || !res || res.code !== 200) failed++;
         if (done === total) {
           _selectedFiles.clear();
-          showToast(t('toast.deleteCompleted'));
           loadFileList();
           loadRecentFiles();
+          showToast(failed > 0 ? t('toast.deleteFailed') : t('toast.deleteCompleted'));
         }
       });
     });
@@ -3678,7 +3760,7 @@ function renderAdminFileList(data) {
         '<div class="file-meta">' + formatSize(f.size || 0) + '</div>' +
       '</div>' +
       '<div class="file-actions" id="afa-' + i + '">' +
-        '<button class="btn btn-danger btn-sm" onclick="adminDeleteFile(\'' + escAttr(filePath) + '\', event)" data-i18n="files.delete">' + t('files.delete') + '</button>' +
+        '<button class="btn btn-danger btn-sm" onclick="adminDeleteFile(\'' + escAttr(filePath) + '\', event, \'' + escAttr(f.name) + '\')" data-i18n="files.delete">' + t('files.delete') + '</button>' +
         '<a class="btn btn-sm file-btn-orange" href="javascript:void(0);" onclick="event.stopPropagation();downloadFile(\'' + escAttr(filePath) + '\',\'' + escAttr(f.name) + '\')" data-i18n="files.download">' + t('files.download') + '</a>' +
       '</div>' +
       '<button class="action-toggle" onclick="adminToggleFileActions(this,' + i + ')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 6 9 12 15 18"/></svg></button>' +
@@ -3718,9 +3800,10 @@ function adminDeleteDir(dirPath, e) {
   });
 }
 
-function adminDeleteFile(filePath, e) {
+function adminDeleteFile(filePath, e, fileName) {
   if (e) e.stopPropagation();
-  showConfirmDialog(t('dialog.confirmDeleteFile'), function() {
+  var msg = fileName ? t('dialog.confirmDeleteFile') + '\n' + fileName : t('dialog.confirmDeleteFile');
+  showConfirmDialog(msg, function() {
     postRequest('admin_file_delete.api', { token: getToken(), filePath: filePath }, function(err, res) {
       if (err || res.code !== 200) { showToast(t(res && res.msg) || t('toast.deleteFailed')); return; }
       showToast(t('toast.deleteSuccess'));
@@ -3863,15 +3946,16 @@ function adminBatchDelete() {
   var paths = Array.from(_adminSelectedFiles);
   if (paths.length === 0) return;
   showConfirmDialog(t('dialog.confirmBatchDelete', { n: paths.length }), function() {
-    var done = 0, total = paths.length;
+    var done = 0, failed = 0, total = paths.length;
     paths.forEach(function(p) {
       postRequest('admin_file_delete.api', { token: getToken(), filePath: p }, function(err, res) {
         done++;
+        if (err || !res || res.code !== 200) failed++;
         if (done === total) {
           _adminSelectedFiles.clear();
           _adminSelectedFileNames = {};
-          showToast(t('toast.deleteCompleted'));
           loadAdminFileList();
+          showToast(failed > 0 ? t('toast.deleteFailed') : t('toast.deleteCompleted'));
         }
       });
     });
