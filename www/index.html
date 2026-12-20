@@ -7,6 +7,20 @@
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+<!-- 首屏 Splash：HTML 解析即显示（内联样式，不依赖外部 CSS 完成），app.js startApp() 成功后移除，消除白屏感知 -->
+<div id="bootSplash">
+  <div class="boot-splash-inner">
+    <div class="boot-splash-title">pDisk</div>
+    <div class="boot-splash-spinner"></div>
+  </div>
+</div>
+<style>
+  #bootSplash{position:fixed;top:0;left:0;right:0;bottom:0;background:#f0f2f5;display:flex;align-items:center;justify-content:center;z-index:99999;font-family:-apple-system,'Segoe UI',sans-serif;}
+  .boot-splash-inner{text-align:center;}
+  .boot-splash-title{font-size:22px;font-weight:700;color:#374151;margin-bottom:18px;letter-spacing:1px;}
+  .boot-splash-spinner{width:34px;height:34px;border:3px solid #e5e7eb;border-top-color:#3b82f6;border-radius:50%;margin:0 auto;animation:bootSpin .8s linear infinite;}
+  @keyframes bootSpin{to{transform:rotate(360deg)}}
+</style>
 <div class="app-container" id="app">
 
 <!-- SVG Icons Sprite -->
@@ -618,11 +632,11 @@
   </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/pptxviewjs/dist/PptxViewJS.min.js"></script>
-<script src="js/app.js"></script>
+<!-- P0 优化：mammoth / exceljs / pptxviewjs 不再同步预加载（原 5 个 CDN 脚本全部移除，chart.js 与 jszip 经代码核查无任何引用）；
+     改为 app.js 内 ensureLib() 在打开 docx/xlsx/pptx 预览时按需懒加载，失败有 catch 兜底提示 -->
+<!-- preconnect 提前建连，懒加载预览库时更快 -->
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
+<script src="js/app.js" defer></script>
 </body>
 </html>

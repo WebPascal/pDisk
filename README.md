@@ -178,6 +178,12 @@ All endpoints return JSON: `{"code": 200, "msg": "...", "data": {...}}`
 
 > `+` add · `>` fix · `-` remove · `^` adjust
 
+### 1.19
+- `+` Loading splash on open (auto-removed when ready) instead of a blank screen on slow mobile;
+- `-` Dropped the unused `chart.js` and `jszip`;
+- `^` Share unlock-count badge color changed to blue `#3ba6f9`;
+- `^` Lighter H5 first load: document preview libraries (mammoth / exceljs / pptxviewjs) load on demand; `app.js` runs deferred with CDN preconnect.
+
 ### 1.18
 - `+` Files page supports drag-and-drop upload; tasks are added to the upload dialog automatically, targeting the current directory;
 - `+` Other pages silently suppress file drop to prevent the browser from navigating to local files;

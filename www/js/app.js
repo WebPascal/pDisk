@@ -1489,6 +1489,31 @@ function _fetchArrayBuffer(url) {
   });
 }
 
+// ===== P0: 预览库懒加载（index.html 同步 5 个 CDN 脚本已移除，改为按需加载）=====
+var _libUrl = {
+  mammoth: 'https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js',
+  exceljs: 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js',
+  pptx: 'https://cdn.jsdelivr.net/npm/pptxviewjs/dist/PptxViewJS.min.js'
+};
+var _libLoading = {};
+// 按需注入预览库脚本；已加载/进行中直接复用，失败后允许下次重试。返回 Promise。
+function ensureLib(name) {
+  var g = (name === 'mammoth' ? window.mammoth :
+           name === 'exceljs' ? window.ExcelJS :
+           window.createPPTXProcessor);
+  if (g) return Promise.resolve();
+  if (_libLoading[name]) return _libLoading[name];
+  _libLoading[name] = new Promise(function(resolve, reject) {
+    var s = document.createElement('script');
+    s.src = _libUrl[name];
+    s.async = true;
+    s.onload = function() { resolve(); };
+    s.onerror = function() { _libLoading[name] = null; reject(new Error('Preview library load failed: ' + name)); };
+    document.head.appendChild(s);
+  });
+  return _libLoading[name];
+}
+
 function _showDocxPreview(url) {
   var parts = _createOfficeOverlay();
   var wrapper = parts.wrapper;
@@ -1497,7 +1522,7 @@ function _showDocxPreview(url) {
   container.style.cssText = 'width:100%;height:100%;overflow:auto;padding:' + containerPadding + ';box-sizing:border-box;background:#f5f5f5;';
   container.innerHTML = '<p style="text-align:center;padding:40px;color:#666;">Loading...</p>';
   wrapper.appendChild(container);
-  _fetchArrayBuffer(url).then(function(buf) {
+  ensureLib('mammoth').then(function() { return _fetchArrayBuffer(url); }).then(function(buf) {
     container.innerHTML = '';
     if (window.mammoth) {
       var contentDiv = document.createElement('div');
@@ -1552,7 +1577,7 @@ function _showXlsxPreview(url) {
   container.style.cssText = 'width:100%;height:100%;overflow:auto;padding:16px;box-sizing:border-box;';
   container.innerHTML = '<p style="text-align:center;padding:40px;color:#666;">Loading...</p>';
   wrapper.appendChild(container);
-  _fetchArrayBuffer(url).then(function(buf) {
+  ensureLib('exceljs').then(function() { return _fetchArrayBuffer(url); }).then(function(buf) {
     var wb = new ExcelJS.Workbook();
     return wb.xlsx.load(buf).then(function() {
       container.innerHTML = '';
@@ -1656,7 +1681,7 @@ function _showPptxPreview(url) {
   container.style.cssText = 'width:100%;height:100%;overflow:auto;padding:20px;box-sizing:border-box;';
   container.innerHTML = '<p style="color:#aaa;text-align:center;padding:40px;">Loading...</p>';
   wrapper.appendChild(container);
-  _fetchArrayBuffer(url).then(function(buf) {
+  ensureLib('pptx').then(function() { return _fetchArrayBuffer(url); }).then(function(buf) {
     container.innerHTML = '';
     var slidesWrap = document.createElement('div');
     slidesWrap.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:16px;';
@@ -4298,6 +4323,9 @@ function deleteAdminNote(id, e) {
 (function init() {
   // i18n: detect language first, then init the app
   function startApp() {
+    // P0: 首屏点亮，移除 Splash（splash 内联在 body 顶部，加载期间可见，避免白屏）
+    var _splash = document.getElementById('bootSplash');
+    if (_splash) _splash.parentNode.removeChild(_splash);
     // Detect share link (?s=...) - 免登录查看
     var urlParams = new URLSearchParams(window.location.search);
     var shareShortId = urlParams.get('s');
