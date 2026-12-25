@@ -3782,7 +3782,7 @@ function renderAdminFileList(data) {
       '<div class="file-icon file"><svg class="icon"><use href="#icon-file"/></svg></div>' +
       '<div class="file-info">' +
         '<div class="' + nameCls + '" title="' + escAttr(f.name) + '"' + clickHandler + '>' + escHtml(f.name) + '</div>' +
-        '<div class="file-meta">' + formatSize(f.size || 0) + '</div>' +
+        '<div class="file-meta">' + formatSize(f.size || 0) + ' &middot; ' + (f.createTime || '') + '</div>' +
       '</div>' +
       '<div class="file-actions" id="afa-' + i + '">' +
         '<button class="btn btn-danger btn-sm" onclick="adminDeleteFile(\'' + escAttr(filePath) + '\', event, \'' + escAttr(f.name) + '\')" data-i18n="files.delete">' + t('files.delete') + '</button>' +

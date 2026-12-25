@@ -178,6 +178,9 @@ All endpoints return JSON: `{"code": 200, "msg": "...", "data": {...}}`
 
 > `+` add · `>` fix · `-` remove · `^` adjust
 
+### 1.20
+- `>` Admin "User Files" now shows file time, matching the Files page so file details are easier to verify;
+
 ### 1.19
 - `+` Loading splash on open (auto-removed when ready) instead of a blank screen on slow mobile;
 - `-` Dropped the unused `chart.js` and `jszip`;
